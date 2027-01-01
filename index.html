@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>디노약국 약 주문 적기</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#00AEEF">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="약 주문">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-512.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--sky:#00AEEF;--deep:#0077B6;--ink:#10202b;--mute:#5d6f7b;--line:#d8e6ee;--bg:#f3f9fc;--card:#fff;--warn:#d9480f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans KR",system-ui,-apple-system,sans-serif;-webkit-text-size-adjust:100%}
+header{background:#fff;border-bottom:4px solid var(--sky);padding:calc(10px + env(safe-area-inset-top)) 16px 12px;display:flex;align-items:center;gap:12px}
+header img{width:64px;height:auto;flex:none}
+header h1{margin:0;font-size:24px;line-height:1.15;font-weight:800;color:var(--deep)}
+header p{margin:2px 0 0;font-size:13px;color:var(--mute)}
+header .out{margin-left:auto;flex:none;font:inherit;font-size:13px;color:var(--mute);background:none;border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+main{max-width:620px;margin:14px auto 40px;padding:0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+label{display:block;font-size:14px;color:var(--mute);margin:0 0 4px}
+input{width:100%;font:inherit;font-size:17px;padding:12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);-webkit-appearance:none}
+input:focus{outline:3px solid rgba(0,174,239,.35);border-color:var(--sky)}
+.row{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+.row>div{flex:1 1 150px}
+.qty{display:flex;align-items:center;gap:6px}
+.qty input{text-align:center}
+.qty button{flex:none;width:48px;height:48px;font-size:24px;border-radius:10px;border:1.5px solid var(--line);background:#fff;color:var(--deep)}
+.big{width:100%;margin-top:14px;height:54px;font:inherit;font-size:18px;font-weight:800;border:0;border-radius:12px;background:var(--deep);color:#fff}
+.big:disabled{opacity:.45}
+#sug{list-style:none;margin:6px 0 0;padding:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;max-height:300px;overflow-y:auto}
+#sug:empty{display:none}
+#sug li{padding:11px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+#sug li:last-child{border-bottom:0}
+#sug li small{color:var(--mute);margin-left:6px}
+#sug li[aria-selected=true],#sug li:active{background:#e3f6fd}
+#picked{margin-top:8px;font-size:14px;color:var(--deep);font-weight:600}
+.msg{min-height:22px;margin-top:8px;font-size:14px;font-weight:600}
+.msg.warn,.warn{color:var(--warn)}
+h2{font-size:19px;margin:2px 0 10px;display:flex;justify-content:space-between;align-items:baseline;color:var(--deep)}
+h2 span{font-size:14px;color:var(--mute);font-weight:400}
+ul.list{list-style:none;margin:0;padding:0}
+ul.list li{display:flex;gap:10px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}
+ul.list li:last-child{border-bottom:0}
+.nm{flex:1}
+.nm b{display:block;font-weight:600}
+.nm small{color:var(--mute);font-size:13px}
+.q{flex:none;font-weight:800;font-size:18px;color:var(--deep)}
+.del{flex:none;min-width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--mute);font-size:16px}
+.empty{color:var(--mute);padding:8px 0}
+details summary{cursor:pointer;color:var(--mute);font-size:15px;padding:4px 0}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+#login{max-width:420px;margin:40px auto;text-align:center}
+#login img{width:150px;height:auto}
+#login h1{font-size:26px;color:var(--deep);margin:8px 0 4px}
+#login p{color:var(--mute);margin:0 0 18px}
+#login input{margin-bottom:10px;text-align:left}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+
+<section id="login" class="card" hidden>
+  <img src="logo.png" alt="디노약국">
+  <h1>약 주문 적기</h1>
+  <p>디노약국 직원용</p>
+  <input id="lid" autocomplete="username" placeholder="아이디" autocapitalize="off">
+  <input id="lpw" type="password" autocomplete="current-password" placeholder="비밀번호">
+  <button id="lbtn" class="big">들어가기</button>
+  <div id="lmsg" class="msg warn" aria-live="polite"></div>
+  <p class="note">한 번 들어가면 이 휴대폰에서는 다시 묻지 않습니다.</p>
+</section>
+
+<div id="app" hidden>
+<header>
+  <img src="logo.png" alt="디노약국">
+  <div><h1>약 주문 적기</h1><p>적으면 국장님 노트북이 가져가서 도매상별로 담아요</p></div>
+  <button class="out" id="out">나가기</button>
+</header>
+<main>
+  <section class="card">
+    <label for="q">약 이름 (일부만 쳐도 돼요)</label>
+    <input id="q" autocomplete="off" placeholder="예: 모사피트, 크라모, 643201490">
+    <ul id="sug" role="listbox"></ul>
+    <div id="picked"></div>
+    <div class="row">
+      <div>
+        <label for="n">수량 (통·병·박스)</label>
+        <div class="qty"><button type="button" id="minus" aria-label="하나 빼기">−</button><input id="n" inputmode="numeric" value="1"><button type="button" id="plus" aria-label="하나 더하기">+</button></div>
+      </div>
+      <div>
+        <label for="memo">메모 (규격·급함, 없으면 비워 두기)</label>
+        <input id="memo" placeholder="예: 500T, 급해요" maxlength="100">
+      </div>
+    </div>
+    <button id="add" class="big" disabled>목록에 넣기</button>
+    <div id="msg" class="msg" aria-live="polite"></div>
+    <p class="note">환자 이름·처방 내용은 적지 마세요. 약 이름과 수량만 적습니다.</p>
+  </section>
+
+  <section class="card">
+    <h2>주문 대기 <span id="cnt"></span></h2>
+    <ul class="list" id="wait"><li class="empty">불러오는 중…</li></ul>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary>국장님이 가져간 목록 (최근 3일)</summary>
+      <ul class="list" id="done"></ul>
+    </details>
+  </section>
+</main>
+</div>
+
+<script>
+// ▼ Supabase 프로젝트 값 (공개용 값이라 여기 적어도 됨. 비밀 키(service_role)는 절대 여기 적지 않음)
+const SUPABASE_URL = 'https://bxglujapxizmjaytwgfi.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_WIU-RCmlElXozWnbSRHcbg_XGhFKyqa';
+const LOGIN_DOMAIN = 'dinopharm.kr';   // 아이디에 @가 없으면 뒤에 붙임 (예: staff → staff@dinopharm.kr)
+// ▲
+
+const $ = i => document.getElementById(i);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => String(s || '').toLowerCase().replace(/밀리그램|밀리그람/g, 'mg').replace(/[^0-9a-z가-힣]/g, '');
+const ready = !!window.supabase && SUPABASE_URL.startsWith('https://');
+const sb = ready ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {auth: {persistSession: true, autoRefreshToken: true}}) : null;
+let items = [], pick = null, sel = -1, rows = [], timer = null;
+
+// ---------- 로그인
+async function start() {
+  if (!sb) {
+    showLogin(); $('lbtn').disabled = true;
+    $('lmsg').textContent = window.supabase ? '아직 설정 전이에요. 국장님께 알려 주세요.' : '연결할 수 없어요. 인터넷 연결을 확인하고 새로고침해 주세요.';
+    return;
+  }
+  const {data} = await sb.auth.getSession();
+  data.session ? enter() : showLogin();
+}
+function showLogin() { $('app').hidden = true; $('login').hidden = false; clearInterval(timer); }
+async function login() {
+  let id = $('lid').value.trim(); const pw = $('lpw').value;
+  if (!id || !pw) { $('lmsg').textContent = '아이디와 비밀번호를 넣어 주세요.'; return; }
+  if (!id.includes('@')) id += '@' + LOGIN_DOMAIN;
+  $('lbtn').disabled = true; $('lmsg').textContent = '';
+  const {error} = await sb.auth.signInWithPassword({email: id, password: pw});
+  $('lbtn').disabled = false;
+  if (error) { $('lmsg').textContent = '아이디나 비밀번호가 맞지 않아요.'; return; }
+  $('lpw').value = ''; enter();
+}
+$('lbtn').onclick = login;
+$('lpw').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
+$('out').onclick = async () => { await sb.auth.signOut(); showLogin(); };
+
+async function enter() {
+  $('login').hidden = true; $('app').hidden = false;
+  loadItems(); refresh();
+  clearInterval(timer); timer = setInterval(refresh, 20000);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('app').hidden) refresh(); });
+
+// ---------- 약 이름 목록 (로그인해야 받음; 한 번에 1000줄씩)
+async function loadItems() {
+  const all = [];
+  for (let from = 0; from < 20000; from += 1000) {
+    const {data, error} = await sb.from('items').select('name,code,aliases,sold').range(from, from + 999);
+    if (error) { $('msg').textContent = '약 이름 목록을 못 불러왔어요. 이름을 그대로 적어도 됩니다.'; return; }
+    all.push(...data);
+    if (data.length < 1000) break;
+  }
+  items = all.map(r => ({name: r.name, code: r.code, sold: r.sold ? 1 : 0, key: norm(r.name) + '|' + norm(r.aliases) + '|' + r.code}));
+  drawSug();
+}
+function search(t) {
+  const toks = t.split(/\s+/).map(norm).filter(Boolean);
+  if (!toks.length) return [];
+  const hit = items.filter(it => toks.every(k => it.key.includes(k)));
+  const k0 = toks[0];
+  hit.sort((a, b) => (norm(b.name).startsWith(k0) - norm(a.name).startsWith(k0)) || (b.sold - a.sold) || a.name.localeCompare(b.name));
+  return hit.slice(0, 30);
+}
+function drawSug() {
+  const t = $('q').value.trim();
+  const list = pick ? [] : search(t);
+  $('sug').innerHTML = list.map((it, i) =>
+    `<li role="option" data-i="${i}" aria-selected="${i === sel}">${esc(it.name)}${it.sold ? '' : '<small>최근 안 씀</small>'}</li>`).join('');
+  $('sug')._list = list;
+  $('picked').textContent = pick ? '✓ ' + pick.name : (t && !list.length && items.length ? '목록에 없는 이름이에요. 그대로 넣어도 돼요.' : '');
+  $('add').disabled = !t;
+}
+function choose(it) { pick = it; $('q').value = it.name; sel = -1; drawSug(); $('n').focus(); $('n').select(); }
+$('q').addEventListener('input', () => { pick = null; sel = -1; drawSug(); });
+$('q').addEventListener('keydown', e => {
+  const l = $('sug')._list || [];
+  if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, l.length - 1); drawSug(); e.preventDefault(); }
+  else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); drawSug(); e.preventDefault(); }
+  else if (e.key === 'Enter') { if (l[sel] || l.length === 1) choose(l[sel] || l[0]); e.preventDefault(); }
+});
+$('sug').addEventListener('click', e => { const li = e.target.closest('li'); if (li) choose($('sug')._list[+li.dataset.i]); });
+const step = d => { $('n').value = Math.max(1, (parseInt($('n').value, 10) || 0) + d); };
+$('minus').onclick = () => step(-1);
+$('plus').onclick = () => step(1);
+
+// ---------- 주문 목록
+function when(t) { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
+async function refresh() {
+  const {data, error} = await sb.from('orders').select('id,name,code,qty,memo,status,created_at,taken_at')
+    .order('created_at', {ascending: false}).limit(300);
+  if (error) {
+    if (/JWT|auth/i.test(error.message)) { showLogin(); return; }
+    $('wait').innerHTML = '<li class="empty">불러오지 못했어요. 인터넷 연결을 확인해 주세요.</li>'; return;
+  }
+  rows = data; draw();
+}
+function draw() {
+  const wait = rows.filter(r => r.status === 'new');
+  const done = rows.filter(r => r.status === 'taken' && Date.now() - new Date(r.taken_at || r.created_at) < 3 * 864e5);
+  $('cnt').textContent = wait.length ? wait.length + '개' : '';
+  const li = (r, del) => `<li><div class="nm"><b>${esc(r.name)}</b><small>${when(r.created_at)}${r.memo ? ' · ' + esc(r.memo) : ''}${r.code ? '' : ' · <span class="warn">목록에 없는 이름</span>'}</small></div><div class="q">${esc(r.qty)}</div>${del ? `<button class="del" data-id="${r.id}" aria-label="지우기">✕</button>` : ''}</li>`;
+  $('wait').innerHTML = wait.length ? wait.map(r => li(r, true)).join('') : '<li class="empty">대기 중인 주문이 없어요</li>';
+  $('done').innerHTML = done.length ? done.map(r => li(r, false)).join('') : '<li class="empty">없음</li>';
+}
+$('wait').addEventListener('click', async e => {
+  const b = e.target.closest('.del'); if (!b) return;
+  if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = '지움?'; setTimeout(() => { b.dataset.sure = ''; b.textContent = '✕'; }, 3000); return; }
+  const {error} = await sb.from('orders').delete().eq('id', b.dataset.id).eq('status', 'new');
+  if (error) $('msg').textContent = '지우지 못했어요: ' + error.message;
+  refresh();
+});
+
+$('add').addEventListener('click', async () => {
+  const name = $('q').value.trim().slice(0, 80), qty = Math.min(9999, Math.max(1, parseInt($('n').value, 10) || 1));
+  if (!name) return;
+  const same = rows.find(r => r.status === 'new' && ((pick && r.code && r.code === pick.code) || norm(r.name) === norm(name)));
+  $('add').disabled = true;
+  const {error} = await sb.from('orders').insert({name, qty, memo: $('memo').value.trim().slice(0, 100), code: pick ? pick.code : ''});
+  if (error) {
+    $('msg').className = 'msg warn'; $('msg').textContent = '넣지 못했어요: ' + error.message;
+    $('add').disabled = false; return;
+  }
+  $('msg').className = same ? 'msg warn' : 'msg';
+  $('msg').textContent = same ? `넣었어요. (이미 ${same.qty}개 적혀 있던 약이에요 - 겹치면 하나 지워 주세요)` : `넣었어요: ${name} ${qty}`;
+  $('q').value = ''; $('memo').value = ''; $('n').value = 1; pick = null; drawSug(); $('q').focus();
+  refresh();
+});
+
+start();
+</script>
+</body>
+</html>
